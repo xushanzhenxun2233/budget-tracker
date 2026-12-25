@@ -9,7 +9,9 @@
 一款**纯离线、零网络权限、金融级整数分精度**的 Android 原生减法预算管控工具。  
 拒绝事后焦虑式「累计记账」与臃肿分类图表，以**预算倒扣模型 + 每日结余推演 + 系统级零摩擦录入**为核心，用现代 Android 工程实践打造极致克制且可靠的本地财务工具。
 
-> **立即下载 APK**：前往 [Releases v2.5](https://github.com/xushanzhenxun2233/SuperXiao-BudgetTracker/releases/tag/v2.5) 获取最新构建的 `YanQiJian-v2.5.apk`。
+> 本项目仅为个人设备自用整理，按「现状」提供，不保证适用于其他机型或系统版本。财务数据请定期导出备份。
+
+> **立即下载 APK**：前往 [Releases v2.5](https://github.com/xushanzhenxun2233/budget-tracker/releases/tag/v2.5) 获取最新构建的 `YanQiJian-v2.5.apk`。
 
 ---
 
@@ -114,3 +116,49 @@ gradle testDebugUnitTest assembleDebug
 # 输出产物路径
 # app/build/outputs/apk/debug/app-debug.apk
 ```
+
+---
+
+## 常见问题
+
+<details>
+<summary><b>Q1：为什么余额不做成数据库字段直接存？</b></summary>
+
+A：剩余可用金额由 `totalBudgetCents - SUM(expenses.amountCents)` 通过 Room `Flow` + `StateFlow` 实时派生，全链路使用 `Long` 整数分，不使用 `Float`/`Double`，从根源上避免二进制浮点误差与账目漂移。
+
+</details>
+
+<details>
+<summary><b>Q2：通知栏快捷回复支持什么格式？</b></summary>
+
+A：在通知栏直接回复如 `25 午餐`，`QuickReplyReceiver` 通过 `goAsync()` + Room 单事务解析入库，并原地刷新通知显示最新剩余余额；提醒由 `AlarmManager.setAndAllowWhileIdle` 调度，开机后由 `BOOT_COMPLETED` 重调度。
+
+</details>
+
+<details>
+<summary><b>Q3：导入旧版备份会丢数据吗？</b></summary>
+
+A：内置 `MIGRATION_1_2` 无损迁移旧版浮点数据。JSON 备份导入前会全量校验 `schemaVersion`、ID 唯一性、外键引用与金额合法性，校验通过后在 Room 单事务中原子替换，失败则不会写入半截数据。
+
+</details>
+
+<details>
+<summary><b>Q4：应用会联网上传账目吗？</b></summary>
+
+A：不会。Manifest 不声明 `INTERNET` 权限，无第三方统计/广告 SDK，生物识别锁基于 `BiometricPrompt`，切后台 `onStop()` 即刻锁定。
+
+</details>
+
+<details>
+<summary><b>Q5：切换桌面图标后应用被系统杀掉？</b></summary>
+
+A：图标切换通过 4 组 `<activity-alias>` 实现，前台仅记录目标选择，延迟到 `Activity.onStop()` 退回后台时才调用 `setComponentEnabledSetting`，规避前台禁用活跃别名导致系统强杀进程的坑。
+
+</details>
+
+<details>
+<summary><b>Q6：换手机怎么迁移账本？</b></summary>
+
+A：在设置页用 SAF 导出带 `schemaVersion` 的完整 UTF-8 JSON（`FileProvider` 也可一键分享到微信/QQ），新机导入同一文件即可；无需存储权限。
+
+</details>
